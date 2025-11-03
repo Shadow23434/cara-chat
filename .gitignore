@@ -1,0 +1,79 @@
+# Maven
+/target/
+!/src/main/**/target/
+!/src/test/**/target/
+
+# Gradle
+/build/
+!/src/main/**/build/
+!/src/test/**/build/
+
+# IDEs
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+
+# Eclipse
+.apt_generated/
+.classpath
+.factorypath
+.project
+.settings/
+.springBeans/
+.sts4-cache/
+
+# NetBeans
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Others
+*.tmp
+*.bak
+
+# Ignore generated-sources
+/generated-sources/
+
+# Ignore Maven archiver
+/maven-archiver/
+
+# Ignore Maven status
+/maven-status/
+
+# Ignore war and jar files
+*.war
+*.jar
+
+# Ignore MANIFEST files
+MANIFEST.MF
+
+# Ignore lib folder in target
+/target/**/lib/
+
+# Ignore classes folder in target
+/target/**/classes/
+
+# Ignore annotation generated sources
+/target/**/generated-sources/
+
+# Ignore test output
+/target/**/test-classes/
+
+# Ignore dependency-reduced-pom.xml
+/dependency-reduced-pom.xml
+
+# Ignore local environment files
+.env
+db.properties
+# End of file
