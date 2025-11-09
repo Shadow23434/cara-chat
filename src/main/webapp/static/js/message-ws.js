@@ -72,19 +72,28 @@
   }
 
   var wsScheme = (location.protocol === 'https:') ? 'wss://' : 'ws://';
-  var wsUrl = wsScheme + location.host + ctx + '/ws/' + convId;
+  // include currentUserId as query parameter so server can reliably identify the sender for this socket
+  var wsUrl = wsScheme + location.host + ctx + '/ws/' + convId + '?pid=' + encodeURIComponent(currentUserId);
 
-  if (!window._chatWS) {
+  window._chatWSs = window._chatWSs || {};
+  var ws = window._chatWSs[convId];
+
+  if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
     try {
-      var ws = new WebSocket(wsUrl);
-      window._chatWS = ws;
+      ws = new WebSocket(wsUrl);
+      window._chatWSs[convId] = ws;
+
       ws.addEventListener('open', function(){ /* ready */ });
+
       ws.addEventListener('message', function(ev){
         try{
           var data = JSON.parse(ev.data);
           if (data && data.type === 'message' && data.conversationId === convId) {
             if (data.senderId === currentUserId) {
               appendMine(data.content, data.createdAt);
+            } else if (data.type === 'error') {
+              // error type might be sent as top-level type; ignore for message handling
+
             } else {
               appendTheirs(data.senderUsername, data.senderImageUrl, data.content, data.createdAt);
             }
@@ -92,7 +101,8 @@
           }
         }catch(e){}
       });
-      ws.addEventListener('close', function(){ /* closed */ });
+
+      ws.addEventListener('close', function(){ try{ delete window._chatWSs[convId]; }catch(e){} });
       ws.addEventListener('error', function(){ /* ignore */ });
     } catch(e) {
       console.warn('WebSocket init failed', e);
@@ -103,10 +113,10 @@
     form.addEventListener('submit', function(e){
       var text = input && input.value ? input.value.trim() : '';
       if (!text) return; // let required attribute handle empty
-      var ws = window._chatWS;
-      if (ws && ws.readyState === 1) { // OPEN
+      var wsSend = window._chatWSs[convId];
+      if (wsSend && wsSend.readyState === 1) { // OPEN
         e.preventDefault();
-        try { ws.send(JSON.stringify({ type: 'message', content: text })); } catch(err) {}
+        try { wsSend.send(JSON.stringify({ type: 'message', content: text, pid: currentUserId })); } catch(err) {}
         input.value = '';
         input.focus();
       } else {
@@ -115,4 +125,3 @@
     });
   }
 })();
-

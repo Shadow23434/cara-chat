@@ -31,5 +31,26 @@ public class PlayerDAO extends DAO {
         }
         return null;
     }
-}
 
+    // used by WebSocket code when pid query param is present
+    public Player findById(int id) {
+        String sql = "SELECT id, username, imageUrl, gender FROM tblPlayer WHERE id = ? LIMIT 1";
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    Player p = new Player();
+                    p.setId(rs.getInt("id"));
+                    p.setUsername(rs.getString("username"));
+                    p.setImageUrl(rs.getString("imageUrl"));
+                    p.setGender(rs.getString("gender"));
+                    return p;
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return null;
+    }
+}

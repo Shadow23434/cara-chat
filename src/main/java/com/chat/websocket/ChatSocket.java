@@ -1,6 +1,7 @@
 package com.chat.websocket;
 
 import com.chat.dao.MessageDAO;
+import com.chat.dao.PlayerDAO;
 import com.chat.model.Conversation;
 import com.chat.model.Message;
 import com.chat.model.Player;
@@ -12,6 +13,7 @@ import javax.websocket.server.PathParam;
 import javax.websocket.server.ServerEndpoint;
 import java.io.IOException;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -30,18 +32,59 @@ public class ChatSocket {
     @OnOpen
     public void onOpen(Session session, @PathParam("conversationId") int convId, EndpointConfig config) {
         this.conversationId = convId;
-        HttpSession httpSession = (HttpSession) config.getUserProperties().get(HttpSessionConfigurator.HTTP_SESSION);
-        if (httpSession != null) {
-            Object pid = httpSession.getAttribute("playerId");
-            Object uname = httpSession.getAttribute("username");
-            Object img = httpSession.getAttribute("imageUrl");
-            if (pid instanceof Integer) {
-                this.playerId = (Integer) pid;
+
+        // Prefer pid from WebSocket query parameter to reliably identify the connecting player for this socket.
+        try {
+            Map<String, List<String>> paramMap = session.getRequestParameterMap();
+            if (paramMap != null) {
+                List<String> pvals = paramMap.get("pid");
+                if (pvals != null && !pvals.isEmpty()) {
+                    try {
+                        this.playerId = Integer.valueOf(pvals.get(0));
+                    } catch (NumberFormatException ignored) {
+                        System.out.println("WebSocket pid parameter invalid: " + pvals.get(0));
+                    }
+                }
             }
-            if (uname instanceof String) this.username = (String) uname;
-            if (img instanceof String) this.imageUrl = (String) img;
+        } catch (Exception e) {
+            System.err.println("Unable to read WebSocket request parameters: " + e.getMessage());
         }
+
+        // Fallback to HttpSession attributes if pid is not provided
+        if (this.playerId == null) {
+            HttpSession httpSession = (HttpSession) config.getUserProperties().get(HttpSessionConfigurator.HTTP_SESSION);
+            if (httpSession != null) {
+                Object pid = httpSession.getAttribute("playerId");
+                Object uname = httpSession.getAttribute("username");
+                Object img = httpSession.getAttribute("imageUrl");
+                if (pid instanceof Integer) {
+                    this.playerId = (Integer) pid;
+                } else if (pid instanceof String) {
+                    try { this.playerId = Integer.valueOf((String) pid); } catch (Exception ignored) {}
+                }
+                if (uname instanceof String) this.username = (String) uname;
+                if (img instanceof String) this.imageUrl = (String) img;
+            }
+        }
+
+        // If we have playerId but no username/imageUrl yet, try loading from DB
+        if (this.playerId != null && (this.username == null || this.imageUrl == null)) {
+            try {
+                PlayerDAO pdao = new PlayerDAO();
+                Player p = pdao.findById(this.playerId);
+                if (p != null) {
+                    if (this.username == null) this.username = p.getUsername();
+                    if (this.imageUrl == null) this.imageUrl = p.getImageUrl();
+                }
+            } catch (Exception e) {
+                System.err.println("Failed to load player info for pid=" + this.playerId + ": " + e.getMessage());
+            }
+        }
+
+        // rooms map holds sessions per conversation
         rooms.computeIfAbsent(convId, k -> new ConcurrentHashMap<>()).put(session.getId(), session);
+
+        System.out.println("WebSocket opened: conv=" + convId + " pid=" + this.playerId + " sessId=" + session.getId());
     }
 
     @OnMessage
@@ -55,7 +98,7 @@ public class ChatSocket {
             }
             String content = payload.get("content") != null ? payload.get("content").toString().trim() : null;
 
-            System.out.println("📩 Nhận tin nhắn: " + content);
+            System.out.println(" Nhận tin nhắn: " + content);
             System.out.println("   PlayerId: " + playerId);
             System.out.println("   ConversationId: " + conversationId);
 

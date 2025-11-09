@@ -10,12 +10,24 @@ import java.sql.ResultSet;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 public class MessageDAO extends DAO {
     public MessageDAO() {}
 
     public List<Message> getMessages(int conversationId) {
+        return getMessages(conversationId, -1);
+    }
+
+    public List<Message> getMessages(int conversationId, int viewerPlayerId) {
         List<Message> messages = new ArrayList<>();
+
+        Map<Integer, String> nicknames = null;
+        if (viewerPlayerId > 0) {
+            NicknameDAO nicknameDAO = new NicknameDAO();
+            nicknames = nicknameDAO.getAllNicknamesInConversation(conversationId, viewerPlayerId);
+        }
+
         String sql = "SELECT m.id, m.content, m.createdAt, m.tblConversationId, m.tblPlayerId, " +
                      "       c.title AS convTitle, c.imageUrl AS convImageUrl, c.type AS convType, " +
                      "       p.username AS senderUsername, p.imageUrl AS senderImageUrl " +
@@ -47,8 +59,20 @@ public class MessageDAO extends DAO {
 
                     // Set Sender (id, username, imageUrl)
                     Player sender = new Player();
-                    sender.setId(rs.getInt("tblPlayerId"));
-                    sender.setUsername(rs.getString("senderUsername"));
+                    int senderId = rs.getInt("tblPlayerId");
+                    sender.setId(senderId);
+
+                    String displayName = rs.getString("senderUsername");
+
+                    // Apply nickname if available
+                    if (nicknames != null) {
+                        String nick = nicknames.get(senderId);
+                        if (nick != null && !nick.trim().isEmpty()) {
+                            displayName = nick;
+                        }
+                    }
+
+                    sender.setUsername(displayName);
                     sender.setImageUrl(rs.getString("senderImageUrl"));
                     msg.setSender(sender);
                     messages.add(msg);
@@ -63,7 +87,7 @@ public class MessageDAO extends DAO {
     public boolean saveMessage(Message message) {
         String sql = "INSERT INTO tblMessage (content, createdAt, tblConversationId, tblPlayerId) " +
                 "VALUES (?, ?, ?, ?)";
-        System.out.println("💾 Đang lưu message:");
+        System.out.println("   Đang lưu message:");
         System.out.println("   Content: " + message.getContent());
         System.out.println("   ConversationId: " + message.getConversation().getId());
         System.out.println("   SenderId: " + message.getSender().getId());
@@ -83,7 +107,7 @@ public class MessageDAO extends DAO {
                 try (ResultSet keys = ps.getGeneratedKeys()) {
                     if (keys.next()) {
                         message.setId(keys.getInt(1));
-                        System.out.println("   ✅ Message ID: " + message.getId());
+                        System.out.println("   Message ID: " + message.getId());
                     }
                 }
                 if (message.getCreatedAt() == null) {

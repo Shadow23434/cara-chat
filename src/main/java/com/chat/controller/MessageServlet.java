@@ -33,15 +33,15 @@ public class MessageServlet extends HttpServlet {
             try { conversationId = Integer.parseInt(convIdStr); } catch (NumberFormatException ignored) {}
         }
 
-        // Load messages
+        // Load messages - pass viewer/player id so nicknames set by this user are applied
         MessageDAO messageDAO = new MessageDAO();
-        List<Message> messages = messageDAO.getMessages(conversationId);
+        List<Message> messages = messageDAO.getMessages(conversationId, playerId);
         request.setAttribute("messages", messages);
         request.setAttribute("conversationId", conversationId);
 
         if (messages != null && !messages.isEmpty()) {
-            if (messages.getFirst().getConversation() != null) {
-                Conversation conv = messages.getFirst().getConversation();
+            if (messages.get(0).getConversation() != null) {
+                Conversation conv = messages.get(0).getConversation();
                 if (Objects.equals(conv.getType(), "direct")) {
                     for (Message msg : messages) {
                         Player sender = msg.getSender();
